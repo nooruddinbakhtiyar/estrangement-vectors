@@ -3,3 +3,4 @@ __pycache__/
 vectors.npz
 runs/
 tests/tiny.gguf
+vectors-tl.npz

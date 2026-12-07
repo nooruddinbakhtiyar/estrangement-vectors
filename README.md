@@ -6,6 +6,16 @@ A **steering vector** is a direction inside the model. The model reads pairs of 
 
 Ollama can't do this, because it doesn't give access to the hidden states. llama.cpp, which Ollama is built on, can. `steer.py` uses llama.cpp through `llama-cpp-python`, on the same `.gguf` file Ollama downloaded, so nothing new needs downloading.
 
+## Where it stands
+
+Nothing here is fine-tuned, and nothing will be: steering leaves the model's weights exactly as they are. It adds a direction to the model's hidden states while it writes, and stops when it stops. What there is so far:
+
+- **Pairs:** 56 contrastive pairs, written by hand for this.
+- **Code:** `steer.py` (llama.cpp) and `lens.py` (TransformerLens), both checked on a tiny random model.
+  - The two read the same hidden states: their vectors agree at every layer (cosine 1.000), with the same table.
+  - They steer the same way: greedy writing, unsteered, single-layer and dual-layer, comes out token for token the same from both.
+- **Not done yet:** no vectors have been built from a real model, and nothing has been evaluated. Step 1 below makes the vectors, and *Analysing it as the paper did*, at the end, is the evaluation.
+
 ## Setup
 
 You need about 6 GB of free memory for the model. If Ollama still has it loaded, free that first with `ollama stop hf.co/NousResearch/Hermes-2-Pro-Llama-3-8B-GGUF:Q5_K_M`.
@@ -86,6 +96,79 @@ python steer.py write --steer first:13:6 --steer second:14:4.5 --note my-note.tx
 
 `--note` asks the model to write about the same things as your note, in the first person. `--prompt "…"` asks anything else. `--seed` changes the draw. Other options are `--temp`, `--top-p`, `--max-tokens` and `--decay`; see `python steer.py write -h`.
 
+## Play with it in the terminal
+
+Load the model once in Python, then write as often as you like, changing the vector, layer, strength and seed between tries:
+
+```python
+import types, numpy as np
+import steer
+
+m = steer.Model('hf.co/NousResearch/Hermes-2-Pro-Llama-3-8B-GGUF:Q5_K_M')    # or a .gguf path
+ctx = m.context()
+vecs = dict(np.load('vectors.npz'))
+opts = types.SimpleNamespace(system=None, temp=0.9, top_p=0.9, max_tokens=400, decay=200)
+
+story = 'Write a short story about someone waiting for public transit after work.'
+print(steer.write_one(m, ctx, story, [], vecs, opts, seed=1))                                  # unsteered
+print(steer.write_one(m, ctx, story, [('first', 13, 6.0)], vecs, opts, seed=1))                # one layer
+print(steer.write_one(m, ctx, story, [('first', 13, 6.0), ('second', 14, 4.5)], vecs, opts, seed=1))   # two
+print(steer.write_one(m, ctx, story, [('first', 13, -6.0)], vecs, opts, seed=1))               # away from it
+
+# the vectors are plain arrays: how alike are two modes at layer 13?
+print(float(vecs['first_wrongness'][13] @ vecs['first_memory'][13]))
+```
+
+The same seed with a different strength shows only what the steering changed. A negative strength steers away from estrangement: the paper found that this flattens the prose into something affectless, which is evidence that the direction means something.
+
+## Look inside with TransformerLens
+
+`lens.py` does the same steering in [TransformerLens](https://github.com/TransformerLensOrg/TransformerLens), and adds what only full access to the model can show. Use TransformerLens 4 or later, which replaced `HookedTransformer` with `TransformerBridge`; most examples online still use the old API.
+
+```bash
+pip install transformer-lens gguf      # brings PyTorch and transformers
+```
+
+TransformerLens runs the full weights, not the quantised GGUF. Hermes 2 Pro in bfloat16 needs about 16 GB of memory, plus room to work. That means a Mac with 32 GB or more, or a GPU with 24 GB or more; 16 GB machines will swap and crawl. The weights come either from Hugging Face (the default, `NousResearch/Hermes-2-Pro-Llama-3-8B`, about 16 GB to download) or from your Ollama file, unpacked to full weights, so it's the same model `steer.py` steers:
+
+```bash
+python lens.py build --gguf hf.co/NousResearch/Hermes-2-Pro-Llama-3-8B-GGUF:Q5_K_M
+```
+
+| Command | What it shows |
+|---|---|
+| `build` | The vectors again, read from `blocks.N.hook_resid_post`, with the layer table. A last column gives the cosine with `steer.py`'s vectors, layer by layer. Expect close to 1 (the GGUF's quantisation costs a little). |
+| `write --steer first:13:6 --steer second:14:4.5` | Steered writing through a hook on the residual stream: generated tokens only, cosine decay, as `steer.py`. |
+| `words --vector first --layer 13` | The logit lens of a direction: the words it pushes up and down if read straight out at the last layer. This gives the flavour of a direction, not what the model will write. |
+| `layers --vector first --layer 13` | For the pairs, how much each layer's attention and MLP add to the difference along the direction. The parts add up exactly to the whole, so you can see where in the model estrangement is built. |
+| `surprisal runs/sweep-….md` | GPT-2's mean surprisal per token for each text in a sweep: the paper's measure of how unexpected the words are, taken from a model other than the one steered. |
+
+In Python, `lens.load` gives you the `TransformerBridge` to explore yourself:
+
+```python
+import types, lens
+bridge, tok = lens.load(types.SimpleNamespace(gguf='hf.co/NousResearch/Hermes-2-Pro-Llama-3-8B-GGUF:Q5_K_M',
+                                              hf=lens.HF_MODEL, dtype='bfloat16', device=None))
+logits, cache = bridge.run_with_cache(lens.tokens(bridge, tok, 'They said the cliff was not there.'))
+cache['blocks.13.hook_resid_post'].shape        # [1, tokens, 4096]: the residual stream after layer 13
+cache['blocks.13.attn.hook_pattern'].shape      # [1, heads, tokens, tokens]: where each head looks
+```
+
+## Analysing it as the paper did
+
+| The paper | Here |
+|---|---|
+| Layer sweep: direction norm, relative L2, consistency, cross-file alignment | `steer.py build` (and `lens.py build`) |
+| α sweeps, single-layer, and negative steering | `steer.py sweep --steer first:13 --alphas -8,-6,-4,-2,0,2,4,6,7.5,8` |
+| Dual-layer composition | `steer.py sweep --steer first:13:6 --steer second:14 --alphas 2,3,4,4.5,5` |
+| Explicit prompting for comparison (stream of consciousness, experimental, fragmented) | `steer.py write` with no `--steer` and a `--prompt` asking for that kind of writing |
+| Token surprisal from GPT-2 (117M) | `lens.py surprisal` |
+| Seven metrics (imagery, indeterminacy, originality, register, coherence, estrangement, syntactic estrangement), scored 1–5 by an LLM judge that writes one sentence of reasoning first, five times at temperature 0.7, averaged, then checked with a second judge | Not here yet |
+| 15 prompts in three tiers of closeness to the literary pairs (sentence embeddings) | Not here yet: use several `--prompt`s |
+| A blind analysis of the judge's reasons, and readers rating strangeness and coherence | People: you and your readers |
+
+The paper's central picture is coherence against estrangement, one point per condition (their Figure 2). It needs the seven-metric judge. Use a judge stronger than the model steered: the paper found smaller judges can't tell register from real strangeness.
+
 ## How faithful it is to the paper
 
 **The same as the paper:**
@@ -139,6 +222,6 @@ Their supplementary material, with their own pairs and generated stories, is at 
 
 ## Licence
 
-- The code (`steer.py`, `tests/`) is under the [MIT licence](LICENSE).
+- The code (`steer.py`, `lens.py`, `tests/`) is under the [MIT licence](LICENSE).
 - The pairs (`pairs.jsonl`) are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): you may reuse and adapt them if you credit this repository.
 - Models keep their own licences: Hermes 2 Pro follows the Llama 3 licence. Neither a model nor vectors built from one are included here.
