@@ -1,27 +1,22 @@
 #!/usr/bin/env python3
-"""Literary estrangement by activation steering, on a GGUF model run with llama.cpp.
+"""Steer a GGUF model towards strange writing, with llama.cpp.
 
-After Vechtomova, French, Schneider, Poulin and Bos, "Activation Steering for Creative Estrangement: Generating
-Evocative Narrative Through Controlled Disruption of Language Models" (ICCC 2026). A steering vector is a direction
-in the model's hidden states: the average difference between how the model represents an estranged passage and a plain
-one about the same scene. Added to the hidden states while the model writes, it pushes the writing towards
-estrangement, without changing the prompt or the weights.
+A steering vector is a direction inside the model: the average difference between how it represents a strange passage
+and a plain one about the same scene. Added to the model's hidden states while it writes, it nudges the writing that
+way. The prompt and the weights stay as they are.
 
-  build   reads pairs.jsonl, records each layer's hidden states for every passage, and saves the directions
-          (vectors.npz), with a table of how consistent each layer's direction is (to choose the layer)
-  write   writes from a prompt (or from a note of yours), steered by one or more vectors
-  sweep   writes the same prompt at several strengths, side by side in a markdown file, to find the zone where the
-          text is estranged and still reads
+  build   reads pairs.jsonl and saves the directions to vectors.npz, with a table to choose the layer
+  write   writes from a prompt (or about a text of yours), steered
+  sweep   writes the same prompt at several strengths, into one markdown file
 
-Ollama can't do this (it gives no access to hidden states); llama.cpp, which Ollama is built on, can. This script uses
-the same GGUF file Ollama downloaded, through llama-cpp-python. See README.md.
+See README.md.
 """
 import argparse, ctypes, glob, json, math, os, re, subprocess, sys, time
 import numpy as np
 import llama_cpp as L
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-POOL = 32           # the hidden states of a passage's last 32 tokens are averaged (as in the paper)
+POOL = 32           # the hidden states of a passage's last 32 tokens are averaged
 DECAY = 200         # steering falls from full strength to zero over the first 200 tokens written (cosine)
 DEFAULT_MODEL = 'hf.co/NousResearch/Hermes-2-Pro-Llama-3-8B-GGUF:Q5_K_M'
 _quiet = None
@@ -286,7 +281,7 @@ def set_cvec(m, ctx, buf, lo, hi):
 
 def write_one(m, ctx, prompt, steer, vecs, a, seed, on_token=None):
     """One text. steer: [(name, layer, alpha)]. The prompt is read unsteered; each token written is steered at
-    alpha * s(t), s falling from 1 to 0 over DECAY tokens (cosine), as in the paper."""
+    alpha * s(t), s falling from 1 to 0 over DECAY tokens (cosine)."""
     clear(ctx)
     buf = np.zeros((m.n_layer - 1) * m.n_embd, np.float32)     # (llama.cpp's control vector starts at layer 1)
     dirs = [(il, alpha * vecs[name][il]) for name, il, alpha in steer if alpha]
@@ -399,8 +394,8 @@ def main():
         p = sub.add_parser(name, parents=[common], help=helptext)
         p.add_argument('--steer', action='append', default=[], metavar='NAME:LAYER:ALPHA',
                        help='a vector, the layer it is added at, and its strength; give it twice for dual-layer steering')
-        p.add_argument('--prompt', help='what to ask for (default: the paper\'s public-transit story)')
-        p.add_argument('--note', help='a text file of yours (an Archive note): the model writes about the same things')
+        p.add_argument('--prompt', help='what to ask for (default: a short story about waiting for public transit after work)')
+        p.add_argument('--note', help='a text file of yours: the model writes about the same things')
         p.add_argument('--system', help='a system prompt (default: none)')
         p.add_argument('--temp', type=float, default=0.9)
         p.add_argument('--top-p', type=float, default=0.9)

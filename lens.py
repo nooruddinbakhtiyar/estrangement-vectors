@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
-"""Look inside the model with TransformerLens: the steering of steer.py, and what TransformerLens can show besides.
+"""The same steering in TransformerLens, with tools to look inside the model.
 
-TransformerLens runs the model's full weights in PyTorch, not the GGUF that llama.cpp runs. It needs more memory (an
-8B model in bfloat16 is about 16 GB), but it sees everything: every layer, every attention head, the unembedding.
+TransformerLens runs the full weights in PyTorch (an 8B model in bfloat16 needs about 16 GB), so it can see every
+layer and every attention head.
 
-  python lens.py build      the vectors again from pairs.jsonl (blocks.N.hook_resid_post, the last 32 tokens), with
-                            the layer table, and how closely they match steer.py's vectors.npz
-  python lens.py write      steered writing, through a hook on the residual stream (generated tokens only, cosine decay)
-  python lens.py words      the logit lens of a vector: which words its direction pushes up, and which down
-  python lens.py layers     which layers' attention and MLP write the direction, over the pairs
-  python lens.py surprisal  GPT-2's surprisal of each text in a sweep file (the paper's model-independent measure)
+  build      the vectors from pairs.jsonl, compared with steer.py's
+  write      steered writing, through a hook
+  words      the words a vector pushes up and down (logit lens)
+  layers     which layers build the direction
+  surprisal  how unexpected each text in a sweep is, measured by GPT-2
 
-The model comes from Hugging Face (--hf, by default NousResearch/Hermes-2-Pro-Llama-3-8B, about 16 GB to download) or
-from a GGUF file (--gguf: a path, or an Ollama model name), read back into full weights by transformers, so that it is
-the very model steer.py steers.
+The model loads from Hugging Face (--hf) or from a GGUF file (--gguf: a path or an Ollama model name).
 """
 import argparse, json, math, os, re, subprocess, sys, time
 import numpy as np
@@ -277,7 +274,7 @@ def layers(a):
     print(f'\n  all of them    {parts:8.3f}\n  the residual   {whole:8.3f}   (the two agree when every part is counted)')
 
 
-# ---------- surprisal (GPT-2, as in the paper) ----------
+# ---------- surprisal (measured by GPT-2) ----------
 
 def sections(path):
     """The texts of a sweep file from steer.py: {heading: text}."""
