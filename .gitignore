@@ -4,3 +4,4 @@ vectors.npz
 runs/
 tests/tiny.gguf
 vectors-tl.npz
+vectors_perp.npz

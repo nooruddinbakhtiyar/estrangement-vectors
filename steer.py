@@ -71,6 +71,13 @@ class Model:
             sys.exit('Could not make a llama.cpp context')
         return ctx
 
+    def close(self):
+        """Free the model before Python exits: on a Mac, Metal aborts at exit if the model is still loaded."""
+        if self.model:
+            (getattr(L, 'llama_model_free', None) or L.llama_free_model)(self.model)
+            self.model = None
+        L.llama_backend_free()
+
     def tokens(self, text, special=False):
         b = text.encode()
         buf = (L.llama_token * (len(b) + 16))()
@@ -239,7 +246,8 @@ def build(a):
     summary = {'model': os.path.basename(m.path), 'n_layer': m.n_layer, 'pairs': len(pairs)}
     for n, t in table.items():
         score = np.nan_to_num(t['consistency']) + np.nan_to_num(t['alignment'])
-        score[: m.n_layer // 5] = -9          # (the first layers are left out: their differences are mostly the words)
+        score[: m.n_layer // 5] = -9          # (the first layers are left out: their differences are mostly the words,
+        score[-(m.n_layer // 5):] = -9        #  and so are the last ones, which mostly hold the next word)
         best = int(np.argmax(score))
         summary[n] = {'best_layer': best, 'sets': t['sets'], **{k: [round(float(x), 4) for x in t[k]] for k in ('norm', 'rel', 'consistency', 'alignment')}}
         print(f'\n{n}-order vector: consistency + alignment peak at layer {best} '
@@ -248,6 +256,7 @@ def build(a):
     with open(os.path.splitext(a.out)[0] + '.json', 'w') as f:
         json.dump(summary, f, indent=1)
     print('\nNext: python steer.py sweep --steer first:LAYER --alphas 0,2,4,6,7.5,8 (with the layer above).')
+    m.close()
 
 
 # ---------- write ----------
@@ -348,6 +357,7 @@ def write(a):
     write_one(m, ctx, prompt, steer, vecs, a, a.seed, on_token=lambda b: (sys.stdout.buffer.write(b), sys.stdout.flush()))
     print()
     L.llama_free(ctx)
+    m.close()
 
 
 def sweep(a):
@@ -376,6 +386,7 @@ def sweep(a):
                 f.flush()
                 print(f'— {head} ({time.time() - t0:.0f} s)\n{text[:400]}{"…" if len(text) > 400 else ""}\n', flush=True)
     L.llama_free(ctx)
+    m.close()
     print(f'All of it: {path}')
 
 
