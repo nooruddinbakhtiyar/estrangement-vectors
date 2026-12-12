@@ -176,7 +176,11 @@ Nothing here has been run on a real model yet: no vectors are included, and how 
 
 ## Credits
 
-The method follows Olga Vechtomova, Greg French, Xavier Schneider, Olivier Poulin and Jeff Bos, *Activation Steering for Creative Estrangement: Generating Evocative Narrative Through Controlled Disruption of Language Models*, Proceedings of the 17th International Conference on Computational Creativity (ICCC 2026). Their material is at https://ovechtom.github.io/supplementary-material/. This is an independent version, not affiliated with the authors, with its own pairs.
+The method follows the paper:
+
+Vechtomova, O., French, G., Schneider, X., Poulin, O., & Bos, J. (2026). Activation steering for creative estrangement: Generating evocative narrative through controlled disruption of language models. https://ov-research.uwaterloo.ca/pdf/activation-steering-paper.pdf
+
+Their material is at https://ovechtom.github.io/supplementary-material/. This is an independent version, not affiliated with the authors, with its own pairs.
 
 ## Licence
 
