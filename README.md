@@ -65,10 +65,10 @@ This writes the same story at each strength, from the same starting point, into 
 
 Note the last α before the breakdown.
 
-**3. Add a second layer.** Strangeness and sense together come more easily from two vectors at neighbouring layers. Hold the first at the strength you found and sweep the second:
+**3. Add a second layer.** Strangeness and sense together come more easily from two vectors at neighbouring layers. Hold the first a little below where it broke (on Hermes 2 Pro it broke near α 5, so 3.5) and sweep the second:
 
 ```bash
-python steer.py sweep --steer first:13:6 --steer second:14 --alphas 2,3,4,4.5,5
+python steer.py sweep --steer first:13:3.5 --steer second:14 --alphas 1,1.5,2,2.5,3
 ```
 
 Look for sentences that stay whole and plain while what they say can't be so: a time that's early and late at once, a *she* that becomes an *I*, someone absent who is suddenly there.
@@ -76,8 +76,8 @@ Look for sentences that stay whole and plain while what they say can't be so: a 
 **4. Write:**
 
 ```bash
-python steer.py write --steer first:13:6 --steer second:14:4.5 --prompt "Write about a morning in the kitchen."
-python steer.py write --steer first:13:6 --steer second:14:4.5 --note my-text.txt
+python steer.py write --steer first:13:3.5 --steer second:14:2 --prompt "Write about a morning in the kitchen."
+python steer.py write --steer first:13:3.5 --steer second:14:2 --note my-text.txt
 ```
 
 `--note` asks the model to write about the same things as a text file of yours. You can also set `--seed`, `--temp`, `--top-p`, `--max-tokens` and `--decay`; see `python steer.py write -h`. A negative α steers away from strangeness, towards flat, plain prose.
@@ -119,7 +119,7 @@ python lens.py build --gguf hf.co/NousResearch/Hermes-2-Pro-Llama-3-8B-GGUF:Q5_K
 | Command | What it does |
 |---|---|
 | `build` | Builds the vectors again and compares them with `steer.py`'s, layer by layer. They should agree closely. |
-| `write --steer first:13:6` | Steered writing, as with `steer.py`. |
+| `write --steer first:13:3.5` | Steered writing, as with `steer.py`. |
 | `words --vector first --layer 13` | The words a vector pushes up and down (a "logit lens"). This gives its flavour, not what the model will write. |
 | `layers --vector first --layer 13` | How much each layer's attention and MLP add to the direction. |
 | `surprisal runs/sweep-….md` | How unexpected each text in a sweep is, measured by GPT-2, a different model from the one steered. |
@@ -172,7 +172,7 @@ python tests/check.py tests/tiny.gguf
 
 `ggml-vocab-llama-bpe.gguf` (the Llama 3 tokenizer, without weights) is in llama.cpp's `models/` folder.
 
-Nothing here has been run on a real model yet: no vectors are included, and how well the model writes when steered is for your runs to show.
+No vectors are included: build them from the pairs with your own model. The strengths above (layer 13 at α 3.5, layer 14 at α 2) worked best on Hermes 2 Pro (Q5_K_M); another model will need its own sweeps.
 
 ## Credits
 
