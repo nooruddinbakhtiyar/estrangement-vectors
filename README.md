@@ -182,6 +182,10 @@ Vechtomova, O., French, G., Schneider, X., Poulin, O., & Bos, J. (2026). Activat
 
 Their material is at https://ovechtom.github.io/supplementary-material/. This is an independent version, not affiliated with the authors, with its own pairs.
 
+## AI Acknowledgment
+
+Claude Opus 5.5 was used for the repository structure, README.md, pairs.jsonl and finally for the comments in all the other files. 
+
 ## Licence
 
 - **Code** (`steer.py`, `lens.py`, `tests/`): [MIT](LICENSE).
