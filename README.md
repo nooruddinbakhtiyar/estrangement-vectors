@@ -8,7 +8,7 @@ keeps good time. In the evenings it is exactly right, and in the mornings it is 
 between there are hours it does not count.
 ```
 
-That is the kind of writing it aims for: plain sentences, and one thing in them that can't quite be so.
+The above writing is estranged as per the criteria that Viktor Schklovsky where the text is in an impeded form, estranged so to speak, affecting one's perception as they read as compared to everyday speech.
 
 ## How it works
 
@@ -16,7 +16,7 @@ That is the kind of writing it aims for: plain sentences, and one thing in them 
 2. **A direction.** The model reads every passage. At each layer, the difference between how it holds the strange passage and the plain one is averaged over all the pairs. That average is a direction, the *steering vector*.
 3. **Steering.** While the model writes, the vector is added at one layer. Its strength is **α** (alpha). It is strongest on the first word written and fades to nothing over the first 200 tokens, which keeps the text from getting stuck in loops.
 
-Take the vector away and the model is exactly as it was. Nothing is trained or fine-tuned.
+Take the vector away and the model is exactly as it was, at **α** 0
 
 The pairs come in two kinds, and each kind makes its own vector:
 
