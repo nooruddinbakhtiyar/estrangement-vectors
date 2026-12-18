@@ -8,7 +8,7 @@ keeps good time. In the evenings it is exactly right, and in the mornings it is 
 between there are hours it does not count.
 ```
 
-The above writing is estranged as per the criteria that Viktor Schklovsky set, where the text is in an impeded form, estranged so to speak, affecting one's perception as they read as compared to everyday speech.
+The above writing is estranged as per the criteria that Viktor Shklovsky set, where the text is in an impeded form, estranged so to speak, affecting one's perception as they read as compared to everyday speech.
 
 ## How it works
 
